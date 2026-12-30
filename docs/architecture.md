@@ -78,14 +78,8 @@ The frontend never touches the file system directly; all I/O goes through these.
 | `tauri-plugin-shell`  | Opening external links from the Markdown preview.    |
 | `tauri-plugin-window-state` | Persists window size and position across launches. |
 
-The `tauri` crate itself is built with the `tray-icon` and `image-png` features.
+## Window lifecycle
 
-## Menu bar tray
-
-notd installs a single tray item (`id: "notd-tray"`) that owns the lifecycle:
-
-- **Closing the window does not quit.** `WindowEvent::CloseRequested` calls `api.prevent_close()` and hides the window. An `AppState.is_quitting` atomic gates the real exit path.
-- **Left-click on the tray icon** → show / unminimize / focus the main window.
-- **Right-click** opens a one-item native menu: **Quit notd**. This is the only way to exit when the window is hidden, since `⌘Q` on a hidden window doesn't reach the menu bar.
-- **macOS dock-icon click** (`RunEvent::Reopen`) also re-shows the window.
-- The tray icon comes in two variants — `tray-light.png` (black glyph) and `tray-dark.png` (white glyph) — baked into the binary with `include_bytes!`. `WindowEvent::ThemeChanged` swaps them at runtime via `apply_tray_theme()`. Regenerate both with `python3 scripts/generate-tray-icon.py` (needs `magick` and `iconutil`).
+- Closing the window hides it. `WindowEvent::CloseRequested` calls `api.prevent_close()` and hides the window.
+- Clicking the Dock icon triggers `RunEvent::Reopen`, which shows, unminimizes, and focuses the window.
+- `⌘Q` and the Dock icon’s **Quit** command exit the app. `RunEvent::ExitRequested` sets `AppState.is_quitting` so the close handler allows shutdown.

@@ -49,25 +49,23 @@ Only persists if anything actually changed (avoids needless Dropbox churn).
 
 External edits are detected on **window focus only** — there is no FS watcher. On focus, `refreshFromDisk()` rescans the folder and compares disk mtime to `lastKnownMtime` for the active note. If mtime advanced and the body is dirty → conflict banner with Keep mine / Use theirs. If clean → silent reload.
 
-### Window / tray lifecycle
+### Window lifecycle
 
-- Closing the window does **not** quit (`WindowEvent::CloseRequested` calls `api.prevent_close()` and hides). The only exits are: tray right-click → "Quit notd", `Cmd+Q` while focused, or `RunEvent::ExitRequested`. The `AppState.is_quitting` flag gates this — flip it before `app.exit(0)`.
-- Tray icon: two PNGs baked into the binary (`include_bytes!` on `tray-{light,dark}.png`). `WindowEvent::ThemeChanged` swaps them at runtime via `apply_tray_theme()`. The tray must be looked up by its `id` (`"notd-tray"`) — it's not in scope from the event handler.
-- Left-click tray → `show_main_window()` (also called on macOS `RunEvent::Reopen` for dock-icon clicks).
+- `WindowEvent::CloseRequested` hides the window. A click on the Dock icon triggers `RunEvent::Reopen`, which shows, unminimizes, and focuses the window.
+- `Cmd+Q` and the Dock icon’s **Quit** command exit the app. `RunEvent::ExitRequested` marks the app as quitting so the close handler allows shutdown.
 
 ### Generated assets
 
-Tray icons are generated, not hand-edited. Regenerate after touching `src-tauri/icons/icon.icns`:
+Regenerate the placeholder app icons with:
 
 ```sh
-python3 scripts/generate-tray-icon.py   # needs `magick` (imagemagick) + iconutil
-python3 scripts/generate-icons.py       # placeholder app icons (rarely needed)
+python3 scripts/generate-icons.py
 ```
 
 ## Conventions specific to this repo
 
 - **No tests.** `./run.sh doctor` is the only static check; manual app testing is the verification step. Don't fabricate a test framework — if behavior needs verification, run the app.
-- **No global hotkey, no menubar, no shortcut config.** By design — see `docs/keyboard.md`. Don't add one without explicit ask.
+- **No global hotkey, no shortcut config.** By design — see `docs/keyboard.md`. Don't add one without explicit ask.
 - **Default storage folder is `~/Dropbox/Apps/notd`** (`get_default_storage_folder` in Rust). The user can move it via Settings; don't hardcode the Dropbox path elsewhere.
 - **App config lives at `~/Library/Application Support/eu.migueldavid.notd/config.json`** (storageFolder + activeFilename). Bundle identifier `eu.migueldavid.notd` is referenced in CSP and config paths — keep it in sync if it ever changes.
 - **Filenames are never shown in the UI.** The dot row is the entire navigation surface. Don't surface `2026-05-06-143012.md` to the user.

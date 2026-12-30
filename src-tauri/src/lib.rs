@@ -1,6 +1,5 @@
 mod app_config;
 mod storage;
-mod tray;
 mod watcher;
 
 use notify_debouncer_full::notify::RecommendedWatcher;
@@ -11,7 +10,7 @@ use std::sync::Mutex;
 use tauri::{Manager, RunEvent, WindowEvent};
 
 pub(crate) struct AppState {
-    pub(crate) is_quitting: AtomicBool,
+    is_quitting: AtomicBool,
     // Canonical, validated storage folder. Set by `set_storage_folder` once
     // the frontend has resolved (and created, if needed) the user's chosen
     // folder. All storage commands read this — the renderer is no longer
@@ -22,14 +21,6 @@ pub(crate) struct AppState {
     // stops the underlying watcher thread, so simply overwriting this field
     // tears down the previous watcher.
     pub(crate) watcher: Mutex<Option<Debouncer<RecommendedWatcher, RecommendedCache>>>,
-}
-
-pub(crate) fn show_main_window(app: &tauri::AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -60,8 +51,8 @@ pub fn run() {
             app_config::read_app_config,
             app_config::write_app_config,
         ])
-        .on_window_event(|window, event| match event {
-            WindowEvent::CloseRequested { api, .. } => {
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
                 let state = app.state::<AppState>();
                 if !state.is_quitting.load(Ordering::Relaxed) {
@@ -69,17 +60,6 @@ pub fn run() {
                     let _ = window.hide();
                 }
             }
-            WindowEvent::ThemeChanged(theme) => {
-                let app = window.app_handle();
-                if let Some(tray_icon) = app.tray_by_id("notd-tray") {
-                    tray::apply_tray_theme(&tray_icon, *theme);
-                }
-            }
-            _ => {}
-        })
-        .setup(|app| {
-            tray::build_tray(app)?;
-            Ok(())
         })
         .build(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -91,7 +71,11 @@ pub fn run() {
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => {
-            show_main_window(app_handle);
+            if let Some(window) = app_handle.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
         }
         _ => {}
     });
